@@ -35,6 +35,7 @@ const allergenRouter = require("./routes/RecipeRoutes/allergenRoutes");
 const foodTypeRouter = require("./routes/RecipeRoutes/foodTypeRoutes");
 const mealTypeRouter = require("./routes/RecipeRoutes/mealTypeRoutes");
 const ingredientRouter = require("./routes/RecipeRoutes/ingredientRoutes");
+const ingredientCategoryRouter = require("./routes/RecipeRoutes/ingredientCategoryRoutes");
 const productRouter = require("./routes/ShopRoutes/productRoutes");
 const categoryRouter = require("./routes/ShopRoutes/categoryRoutes");
 const postRouter = require("./routes/PostRoutes/postRoutes");
@@ -90,6 +91,7 @@ app.use("/api/recipes/allergen", allergenRouter);
 app.use("/api/recipes/foodType", foodTypeRouter);
 app.use("/api/recipes/mealType", mealTypeRouter);
 app.use("/api/recipes/ingredient", ingredientRouter);
+app.use("/api/recipes/ingredient-category", ingredientCategoryRouter);
 app.use("/api/shop/product", productRouter);
 app.use("/api/shop/category", categoryRouter);
 app.use("/api/faq/category", faqCategoryRouter);
@@ -163,10 +165,14 @@ app.listen(PORT, () => {
     try {
       const result = await Challenges.updateMany(
         { "editLock.lockedAt": { $lt: new Date(Date.now() - 30 * 1000) }, "editLock.lockedBy": { $ne: null } },
-        { $set: { "editLock.lockedBy": null, "editLock.lockedByName": null, "editLock.lockedAt": null } }
+        { $set: { "editLock.lockedBy": null, "editLock.lockedByName": null, "editLock.lockedAt": null } },
+        // timestamps:false — releasing a stale lock is not an edit; without this
+        // every studio visit bumped updatedAt/"last modified" (#182949).
+        { timestamps: false }
       );
-      if (result.modifiedCount > 0) {
-        console.log(`[EditLock Cleanup] Released ${result.modifiedCount} stale edit lock(s)`);
+      const released = result.modifiedCount ?? result.nModified ?? 0; // mongoose 5 → nModified
+      if (released > 0) {
+        console.log(`[EditLock Cleanup] Released ${released} stale edit lock(s)`);
       }
     } catch (err) {
       console.error("[EditLock Cleanup] Error:", err.message);

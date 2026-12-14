@@ -82,6 +82,9 @@ const getRecipesByUserId = asyncHandler(async (req, res) => {
     user: userId,
     isPublic: true,
     adminApproved: true,
+    // #140908: unticked "Add to my profile" keeps it off the trainer page.
+    // Older recipes have no flag and still show.
+    showOnProfile: { $ne: false },
   })
     .select(
       "name image rating prepTime language translationKey kCalPerPerson persons"

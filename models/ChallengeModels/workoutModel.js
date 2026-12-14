@@ -66,6 +66,8 @@ const workoutSchema = mongoose.Schema(
         exerciseLength: { type: String },
         break: { type: Number },
         groupName: { type: String },
+        // Optional free text, e.g. "12 reps" — shown under the thumb in the player (#182948)
+        repetitions: { type: String, trim: true, maxlength: 40 },
         renderedWorkoutExerciseName: { type: String },
         renderedWorkoutExerciseVideo: { type: String },
       },

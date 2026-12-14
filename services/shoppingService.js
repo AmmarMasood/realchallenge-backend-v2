@@ -155,7 +155,17 @@ async function syncWeek(customerDetailsId, weekPlan) {
   const recipes = await Recipe.find({ _id: { $in: recipeIds } }).populate(
     "ingredients.name"
   );
-  const desired = aggregate(recipes.flatMap(recipeToLineItems));
+  // Count every slot, not every distinct recipe. find({$in}) returns each
+  // recipe once, so a meal or supplement used on several days of the week
+  // (creatine every day = 7 slots) must be expanded back per occurrence,
+  // otherwise the shopping list asks for one day's worth.
+  const recipeById = new Map(recipes.map((r) => [String(r._id), r]));
+  const desired = aggregate(
+    recipeIds.flatMap((id) => {
+      const recipe = recipeById.get(String(id));
+      return recipe ? recipeToLineItems(recipe) : [];
+    })
+  );
 
   // itemId -> name map across all populated week recipes for prompt rows.
   const nameById = {};

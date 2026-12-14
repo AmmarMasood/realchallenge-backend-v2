@@ -229,6 +229,19 @@ const challengesSchema = mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
+    // Trainer saves since the last admin approval (#183769 point 3). There is
+    // only ever one live document per challenge, so the approval queue already
+    // holds one entry per challenge showing the latest version; this list gives
+    // the admin the "modified by X, then by Y" context. Cleared when an admin
+    // approves or saves.
+    pendingEdits: [
+      {
+        _id: false,
+        user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        name: { type: String },
+        at: { type: Date },
+      },
+    ],
     editLock: {
       lockedBy: {
         type: mongoose.Schema.Types.ObjectId,

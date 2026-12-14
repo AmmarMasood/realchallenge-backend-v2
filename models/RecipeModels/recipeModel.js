@@ -162,6 +162,14 @@ const recipeSchema = mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // #140908: "Add to my profile" — show this recipe on its creator's
+    // trainer profile page. Separate from isPublic/adminApproved (a public,
+    // approved recipe may still be kept off the trainer page). Default true
+    // so recipes made before this flag keep showing.
+    showOnProfile: {
+      type: Boolean,
+      default: true,
+    },
     allowReviews: {
       type: Boolean,
       default: false,

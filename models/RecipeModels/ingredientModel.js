@@ -23,11 +23,27 @@ const ingredientSchema = mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    // Free-form admin tag for future grouping (Dairy, Produce, Pantry…).
-    // Required by Tightening §F1; no enforced use yet.
+    // Category label, kept in step with `categoryId` (display only).
+    // Was free text before #167034; grouping must use `categoryId`.
     category: {
       type: String,
       default: "",
+    },
+    // Stable category identity (#167034) — IngredientCategory, platform-wide.
+    categoryId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "IngredientCategory",
+      default: null,
+      index: true,
+    },
+    // Language group (#167034 point 3): Komkommer (nl) and Cucumber (en)
+    // share one key, so they are the same physical ingredient. Each record
+    // keeps its own _id, so recipes and shopping lists are unchanged; a new
+    // language is just another record with the same key. Max one per language.
+    translationKey: {
+      type: String,
+      default: null,
+      index: true,
     },
     // Preferred unit for this item — used by the recipe form to default
     // the active quantity input (Tightening §F1 "if easy to implement").

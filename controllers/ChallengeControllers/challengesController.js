@@ -205,6 +205,19 @@ const createChallenge = asyncHandler(async (req, res, next) => {
       isPublic: req.body.isPublic,
       allowReviews: req.body.allowReviews,
       createPost: req.body.createPost,
+      // #183769 point 4: admin-created challenges need no approval step; a
+      // trainer's new challenge starts its pending history.
+      adminApproved: hasRole(req.user, "admin"),
+      pendingEdits: hasRole(req.user, "admin")
+        ? []
+        : [{
+            user: req.user._id,
+            name:
+              [req.user.firstName, req.user.lastName].filter(Boolean).join(" ") ||
+              req.user.username ||
+              "Someone",
+            at: new Date(),
+          }],
       // alternativeLanguage removed - using translationKey for multi-language support
       intensityGroupId: req.body.intensityGroupId || undefined,
       intensity: req.body.intensity || undefined,
@@ -912,9 +925,10 @@ const updateChallenge = asyncHandler(async (req, res, next) => {
             : challenge.allowReviews,
         isPublic:
           req.body.isPublic !== undefined ? req.body.isPublic : challenge.isPublic,
-        adminApproved: isAdmin
-          ? (req.body.adminApproved !== undefined ? req.body.adminApproved : challenge.adminApproved)
-          : false,
+        // #183769 point 4: an admin save is approved immediately (any admin,
+        // not only the creator); a trainer save always goes back to Pending
+        // Approval, however many trainers edited before.
+        adminApproved: isAdmin,
         weeks: req.body.weeks ? req.body.weeks : challenge.weeks,
         body: req.body.body ? req.body.body : challenge.body,
         tags: req.body.tags ? req.body.tags : challenge.tags,
@@ -941,7 +955,25 @@ const updateChallenge = asyncHandler(async (req, res, next) => {
       update["editLock.lockedByName"] = null;
       update["editLock.lockedAt"] = null;
 
-      await Challenges.findByIdAndUpdate(challenge._id, { $set: update, $inc: { __v: 1 } }, {
+      // #183769 point 3: record who saved while approval is pending; an admin
+      // save approves, so the history starts over.
+      const editOps = { $set: update, $inc: { __v: 1 } };
+      if (isAdmin) {
+        update.pendingEdits = [];
+      } else {
+        const editorName =
+          [req.user.firstName, req.user.lastName].filter(Boolean).join(" ") ||
+          req.user.username ||
+          "Someone";
+        editOps.$push = {
+          pendingEdits: {
+            $each: [{ user: req.user._id, name: editorName, at: new Date() }],
+            $slice: -50,
+          },
+        };
+      }
+
+      await Challenges.findByIdAndUpdate(challenge._id, editOps, {
         useFindAndModify: false,
       });
 
@@ -1040,11 +1072,13 @@ const createChallengeReview = asyncHandler(async (req, res, next) => {
       };
 
       // saving reivew in challenge model
-      challenge.reviews.push(review);
+      challenge.reviews.push({ ...review, createdAt: new Date() });
       challenge.rating =
         challenge.reviews.reduce((acc, item) => item.rating + acc, 0) /
         challenge.reviews.length;
-      const updatedChallenge = await challenge.save();
+      // timestamps:false — a customer review is not an edit and must not bump
+      // the challenge's updatedAt ("last modified", tickets #182949/#183769).
+      const updatedChallenge = await challenge.save({ timestamps: false });
       // saving review in customer details tracking modal
       const customerDetails = user.customerDetails;
       var newTrackChallenges = [...customerDetails.trackChallenges];
@@ -1105,9 +1139,10 @@ const createChallengeComment = asyncHandler(async (req, res, next) => {
         text: text,
       };
 
-      challenge.comments.push(comment);
+      challenge.comments.push({ ...comment, createdAt: new Date() });
 
-      await challenge.save();
+      // timestamps:false — a comment is not an edit; see createChallengeReview.
+      await challenge.save({ timestamps: false });
       console.log(challenge);
       const updatedChallenge = await Challenges.findById(
         req.params.id

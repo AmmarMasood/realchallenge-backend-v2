@@ -76,6 +76,10 @@ const createRecipe = asyncHandler(async (req, res, next) => {
       tips: req.body.tips,
       persons: req.body.persons,
       isPublic: req.body.isPublic,
+      showOnProfile: req.body.showOnProfile !== false,
+      // Was missing: a new recipe ticked "Supplement recipe" was saved as a
+      // normal recipe (only a later update kept the flag).
+      isSupplement: !!req.body.isSupplement,
       allowComments: req.body.allowComments,
       allowReviews: req.body.allowReviews,
       adminApproved: hasRole(req.user, "admin") ? true : false,

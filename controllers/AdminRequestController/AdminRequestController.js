@@ -35,9 +35,17 @@ const updateRequest = asyncHandler(async (req, res) => {
 
       await Challenges.findByIdAndUpdate(
         req.body.id,
-        { adminApproved: req.body.value, isPublic: req.body.value },
+        {
+          adminApproved: req.body.value,
+          isPublic: req.body.value,
+          // Approving closes the pending request: its edit history starts over (#183769).
+          ...(req.body.value === true && { pendingEdits: [] }),
+        },
         {
           useFindAndModify: false,
+          // Approval is a status change, not an edit: keep updatedAt paired
+          // with updatedBy (who last saved content). Tickets #182949/#183769.
+          timestamps: false,
         }
       );
 
@@ -52,6 +60,9 @@ const updateRequest = asyncHandler(async (req, res) => {
         { adminApproved: req.body.value, isPublic: req.body.value },
         {
           useFindAndModify: false,
+          // Approval is a status change, not an edit: keep updatedAt paired
+          // with updatedBy (who last saved content). Tickets #182949/#183769.
+          timestamps: false,
         }
       );
     }
@@ -61,6 +72,9 @@ const updateRequest = asyncHandler(async (req, res) => {
         { adminApproved: req.body.value, isPublic: req.body.value },
         {
           useFindAndModify: false,
+          // Approval is a status change, not an edit: keep updatedAt paired
+          // with updatedBy (who last saved content). Tickets #182949/#183769.
+          timestamps: false,
         }
       );
     }
